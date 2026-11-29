@@ -84,7 +84,9 @@ internal sealed class UhdBackend : RadioBackendBase
         GainMaxDb = 76,
         GainStepDb = 1,
         WideRatesHz = OfferedRates(),
-        LeaseDecimMin = 2,
+        // 1 = the radio slot's WIDE lease (ShackLink docs/usrp_b210_support.md section 9.34): the side's whole stream at the
+        // wide rate, the ring's own samples. Whether a computer carries it at a high rate is the operator's to find out.
+        LeaseDecimMin = 1,
         LeaseDecimMax = 4096,
         MaxLeases = 8,
         MaxPanoramas = 4,
@@ -171,7 +173,7 @@ internal sealed class UhdBackend : RadioBackendBase
             GainMaxDb = gain.Stop,
             GainStepDb = gain.Step,
             WideRatesHz = OfferedRates(),
-            LeaseDecimMin = 2,
+            LeaseDecimMin = 1,
             LeaseDecimMax = 4096,
             MaxLeases = 8,
             MaxPanoramas = 4,

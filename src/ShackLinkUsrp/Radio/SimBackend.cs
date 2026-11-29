@@ -140,7 +140,7 @@ internal sealed class SimBackend : RadioBackendBase, ShackLinkUsrp.Server.ITxHan
         GainMaxDb = 76,
         GainStepDb = 1,
         WideRatesHz = new[] { 2e6, 10e6, 20e6 },
-        LeaseDecimMin = 2,
+        LeaseDecimMin = 1,   // the wide lease, as the UHD backend states it (section 9.34)
         LeaseDecimMax = 4096,
         MaxLeases = 8,
         MaxPanoramas = 4,
