@@ -59,13 +59,27 @@ internal static class TxRatePlan
     /// the CIC alone and UHD warns of its roll-off), and lies within <see cref="MinTxRateHz"/> …
     /// <see cref="MaxTxRateHz"/>.
     /// </summary>
-    public static double[] Admitted(IEnumerable<double> ducRates, double tickHz, double wideRateHz)
+    public static double[] Admitted(IEnumerable<double> ducRates, double tickHz, double wideRateHz) =>
+        Admitted(ducRates, tickHz, wideRateHz, MaxTxRateHz);
+
+    /// <summary>
+    /// <c>caps.tx.iq_rates_hz</c> (ShackLink docs/tv_support.md section 29.10, X10): the TX rates a client's OWN samples may run
+    /// at - <see cref="Admitted(IEnumerable{double}, double, double)"/>'s rules with the wide rate as the ceiling in place of
+    /// <see cref="MaxTxRateHz"/>, so a superset of <c>rates_hz</c>. <see cref="MaxTxRateHz"/> stays the ceiling every GENERATED
+    /// source is planned under (its rate, a stepped sweep's windows, <see cref="MaxLoOffsetHz"/>, a pulse's default edge): raising
+    /// it for everything turned a tuned stepped sweep into a baseband one at 5 MS/s (2026-12-01). Whether this PC's USB carries
+    /// the fastest of them is measured by the transmission's own underflow count, never assumed.
+    /// </summary>
+    public static double[] AdmittedIq(IEnumerable<double> ducRates, double tickHz, double wideRateHz) =>
+        Admitted(ducRates, tickHz, wideRateHz, Math.Min(wideRateHz, MaxTickHz));
+
+    private static double[] Admitted(IEnumerable<double> ducRates, double tickHz, double wideRateHz, double maxHz)
     {
         if (!(tickHz > 0) || !(wideRateHz > 0)) return Array.Empty<double>();
         var admitted = new SortedSet<double>();
         foreach (double r in ducRates)
         {
-            if (!(r >= MinTxRateHz - 0.5 && r <= MaxTxRateHz + 0.5)) continue;
+            if (!(r >= MinTxRateHz - 0.5 && r <= maxHz + 0.5)) continue;
             double hz = Math.Round(r);
             if (Math.Abs(r - hz) > 1e-6) continue;
             if (!TxRules.DividesWideRate(hz, wideRateHz)) continue;

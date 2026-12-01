@@ -140,6 +140,8 @@ internal sealed class UhdBackend : RadioBackendBase
             var args = plan.Args;
             if (!string.IsNullOrWhiteSpace(_opt.FpgaPath)) args += $",fpga={_opt.FpgaPath}";
             if (!string.IsNullOrWhiteSpace(_opt.ExtraDeviceArgs)) args += "," + _opt.ExtraDeviceArgs;
+            // 64 send frames, not UHD's 16: the transmitter at 16 MS/s ran short every few seconds with 16 (UhdTransportArgs).
+            args = UhdTransportArgs.With(args);
             Log($"opening {args} (a cold board loads firmware and the bitstream first)");
             var sw = System.Diagnostics.Stopwatch.StartNew();
             usrp = UhdUsrp.Open(args);
@@ -296,6 +298,10 @@ internal sealed class UhdBackend : RadioBackendBase
     private double[] AdmittedTxRates(UhdUsrp usrp, double wideRate) =>
         TxRatePlan.Admitted(usrp.GetTxRates().Ranges.Select(r => r.Start), usrp.GetMasterClockRate(), wideRate);
 
+    /// <summary>The same answers through the rules for a client's own samples (<c>iq_rates_hz</c>, ShackLink docs/tv_support.md 29.10).</summary>
+    private double[] AdmittedIqTxRates(UhdUsrp usrp, double wideRate) =>
+        TxRatePlan.AdmittedIq(usrp.GetTxRates().Ranges.Select(r => r.Start), usrp.GetMasterClockRate(), wideRate);
+
     private void RebuildTxCaps(UhdUsrp usrp, double wideRate)
     {
         if (_txFreqRange == null || _txGainRange == null) return;
@@ -308,6 +314,7 @@ internal sealed class UhdBackend : RadioBackendBase
             GainMaxDb = _txGainRange.Stop,
             GainStepDb = _txGainRange.Step,
             RatesHz = rates,
+            IqRatesHz = AdmittedIqTxRates(usrp, wideRate),
             Antennas = _txAntennas,
             MaxMs = 0,               // the server's ceiling
             QuantumSamples = _txQuantum,

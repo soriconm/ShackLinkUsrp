@@ -193,6 +193,13 @@ internal sealed class SimBackend : RadioBackendBase, ShackLinkUsrp.Server.ITxHan
         return TxRatePlan.Admitted(TxRatePlan.DucHostRates(tick), tick, wideRateHz);
     }
 
+    /// <summary>The rates a client's own samples may run at, by the same port (<c>iq_rates_hz</c>, ShackLink docs/tv_support.md 29.10).</summary>
+    private static double[] IqTxRates(double wideRateHz)
+    {
+        double tick = TxRatePlan.ModelTickHz(wideRateHz);
+        return TxRatePlan.AdmittedIq(TxRatePlan.DucHostRates(tick), tick, wideRateHz);
+    }
+
     protected override TxCaps? RadioTxCaps()
     {
         double wide = WideRateHz;
@@ -206,6 +213,7 @@ internal sealed class SimBackend : RadioBackendBase, ShackLinkUsrp.Server.ITxHan
             GainMaxDb = TxGainMaxDb,
             GainStepDb = TxGainStepDb,
             RatesHz = rates,
+            IqRatesHz = IqTxRates(wide),
             Antennas = new[] { "TX/RX" },
             MaxMs = 0,              // the server's ceiling
             QuantumSamples = 0,     // not stated: the synthetic radio has no transport packet

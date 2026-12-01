@@ -76,6 +76,8 @@ internal static partial class Program
         Run("P4b: the synthetic radio states its transmitter", SimTxCaps);
         Run("P4b: a tone lands in the synthetic radio's own panorama, parks, and ends", SimToneLoopback);
         Run("P4b: an IQ transmission paced by the synthetic radio's clock", SimIqLoopback);
+        Run("29.10: iq_rates_hz, a client's own samples up to the wide rate, the generated sources planned as before", IqRatePlanCases);
+        Run("29.10: a client's samples at the wide rate itself, through the synthetic radio", SimIqAtWideRate);
         Run("P4b: every other way a transmission ends", SimTxEnds);
         Run("P4b: a UHD backend with no radio refuses in words", UhdTxWithoutRadio);
         Run("P4b: what the running gates cannot reach, pinned in the source", TxSourceRules);
