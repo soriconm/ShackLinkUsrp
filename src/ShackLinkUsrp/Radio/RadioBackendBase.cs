@@ -1052,7 +1052,7 @@ internal abstract class RadioBackendBase : IRadioBackend, IRxSidesBackend, ITxBa
             RateHz = rate,
             GainDb = st.NextGainDb,
             LevelDbfs = r.IsGenerated ? r.LevelDbfs : double.NaN,
-            QueueSamples = r.IsGenerated ? 0 : TxRatePlan.QueueSamplesFor(rate),
+            QueueSamples = r.IsGenerated ? 0 : TxRatePlan.QueueSamplesFor(rate, r.QueueMs),
             MaxBlockSamples = ProtocolConstants.MaxIqBlockSamples,
             StartHz = plan != null ? r.StartHz : 0,
             StopHz = plan != null ? r.StopHz : 0,
@@ -1074,7 +1074,9 @@ internal abstract class RadioBackendBase : IRadioBackend, IRxSidesBackend, ITxBa
         Interlocked.Increment(ref _txBursts);
         Log($"transmission opened: {r.Source} at {grant.CenterHz} Hz, {rate:0} S/s, gain {st.NextGainDb} dB" +
             (st.Held != null ? " (held: the LO stays down until the first buffer)" : "") +
-            (r.IsGenerated ? $", carrier {r.LevelDbfs} dBFS" : $", queue {grant.QueueSamples} samples") +
+            (r.IsGenerated ? $", carrier {r.LevelDbfs} dBFS"
+                           : $", queue {grant.QueueSamples} samples ({(rate > 0 ? 1000.0 * grant.QueueSamples / rate : 0):0} ms" +
+                             (r.QueueMs > 0 ? $", the client asked {r.QueueMs} ms)" : ")")) +
             (plan == null ? "" : plan.Baseband
                 ? $"; a baseband sweep of {plan.Points} points around {grant.LoHz} Hz, stepped at exact samples"
                 : $"; a tuned sweep of {plan.Points} points in {plan.Windows} LO window(s) (DUC reach {plan.ReachHz:0} Hz), the LO parked at {grant.LoHz} Hz"));

@@ -106,6 +106,27 @@ internal static class TxRatePlan
 
     /// <summary>The queue a transmission's writer is paced against: ~50 ms at its rate, and never less
     /// than one of the largest blocks the wire carries.</summary>
-    public static int QueueSamplesFor(double txRateHz) =>
-        Math.Max(ProtocolConstants.MaxIqBlockSamples, (int)Math.Ceiling(txRateHz * 0.05));
+    public static int QueueSamplesFor(double txRateHz) => QueueSamplesFor(txRateHz, 0);
+
+    /// <summary>The default and the floor of a client's queue: what every transmission got before <c>queue_ms</c>.</summary>
+    public const int DefaultQueueMs = 50;
+
+    /// <summary>The longest queue a client may ask for (<c>queue_ms</c>, ShackLink docs/tv_support.md 25.36.12).</summary>
+    public const int MaxQueueMs = 2000;
+
+    /// <summary>And never more samples than this, whatever the rate: 2^25 sc16 samples is 128 MB, 2 s at 16 MS/s.</summary>
+    public const int MaxQueueSamples = 1 << 25;
+
+    /// <summary>
+    /// The queue for an iq transmission whose client asked for <paramref name="askedMs"/> (<c>queue_ms</c>; 0 or less =
+    /// not asked): the ask clamped to <see cref="DefaultQueueMs"/> .. <see cref="MaxQueueMs"/>, at most
+    /// <see cref="MaxQueueSamples"/>, and never less than one of the largest blocks the wire carries. The ONE rule; the grant's
+    /// <c>queue_samples</c> is its answer, and a client that asked reads what it was given there.
+    /// </summary>
+    public static int QueueSamplesFor(double txRateHz, int askedMs)
+    {
+        int ms = askedMs <= 0 ? DefaultQueueMs : Math.Clamp(askedMs, DefaultQueueMs, MaxQueueMs);
+        double samples = Math.Ceiling(Math.Max(0, txRateHz) * ms / 1000.0);
+        return Math.Max(ProtocolConstants.MaxIqBlockSamples, (int)Math.Min(MaxQueueSamples, samples));
+    }
 }

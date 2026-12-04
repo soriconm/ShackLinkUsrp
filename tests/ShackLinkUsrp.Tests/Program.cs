@@ -78,6 +78,8 @@ internal static partial class Program
         Run("P4b: an IQ transmission paced by the synthetic radio's clock", SimIqLoopback);
         Run("29.10: iq_rates_hz, a client's own samples up to the wide rate, the generated sources planned as before", IqRatePlanCases);
         Run("29.10: a client's samples at the wide rate itself, through the synthetic radio", SimIqAtWideRate);
+        Run("25.36.12: queue_ms, the rule: 50 ms unasked, an ask held to 50 ms .. 2 s and 2^25 samples", QueueMsRuleCases);
+        Run("25.36.12: queue_ms through the synthetic radio: granted, a second taken ahead, drained, and an abort drops it", SimQueueMsCases);
         Run("P4b: every other way a transmission ends", SimTxEnds);
         Run("P4b: a UHD backend with no radio refuses in words", UhdTxWithoutRadio);
         Run("P4b: what the running gates cannot reach, pinned in the source", TxSourceRules);
