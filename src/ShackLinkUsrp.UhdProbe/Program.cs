@@ -13,7 +13,8 @@ namespace ShackLinkUsrp.UhdProbe;
 /// error, 3 when UHD or the radio could not be reached at all.
 ///
 ///   --uhd DIR  --allow-known-codec-fault  --images DIR  --args "serial=..."  --load altered|native|dlldir
-///   --find | --info | --stream [--rate 10e6] [--freq 100e6] [--gain 30] [--seconds 5] [--otw sc16|sc8]
+///   --find | --info | --stream [--rate 10e6] [--freq 100e6] [--gain 30] [--seconds 5] [--otw sc16|sc8] [--out FILE]
+///                              (--out: the received samples as interleaved little-endian int16 I/Q, cs16; RECEIVE only)
 ///   --txqc (TxQcProbe: the AD9361 TX quad cal under the TXQC diagnostic uhd.dll; UHD_TXQC_LOG set; nothing sent)
 ///                              [--lo-offset 0] [--buffer SAMPLES]
 /// </summary>
@@ -28,7 +29,7 @@ internal static class Program
         {
             Console.WriteLine("usage: ShackLinkUsrp.UhdProbe (--find | --info | --stream | --txqc) [--uhd DIR] [--allow-known-codec-fault] " +
                               "[--images DIR] [--args \"serial=...\"] [--load altered|native|dlldir] [--rate HZ] [--freq HZ] " +
-                              "[--gain DB] [--seconds S] [--otw sc16|sc8] [--lo-offset HZ] [--buffer SAMPLES]");
+                              "[--gain DB] [--seconds S] [--otw sc16|sc8] [--lo-offset HZ] [--buffer SAMPLES] [--out FILE]");
             return a.Has("--help") ? 0 : 2;
         }
 
@@ -114,6 +115,7 @@ internal static class Program
         double seconds = a.GetDouble("--seconds", 5);
         double loOffset = a.GetDouble("--lo-offset", 0);
         string otw = a.Get("--otw") ?? "sc16";
+        string? outPath = a.Get("--out");
 
         using UhdUsrp usrp = OpenTimed(args);
         double gotRate = usrp.SetRxRate(rate);
@@ -128,6 +130,10 @@ internal static class Program
         int bufSamples = (int)a.GetDouble("--buffer", Math.Max(rx.MaxSamplesPerPacket * 16, 16384));
         var buf = new short[bufSamples * 2];
         Console.WriteLine($"[stream] streamer ready: max_num_samps {rx.MaxSamplesPerPacket}, recv buffer {bufSamples} samples");
+        // A recording, for a receiver's gate to read back: every sample received, as it came, nothing else in the file.
+        using FileStream? record = outPath == null ? null : new FileStream(outPath, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 20);
+        var recordBytes = record == null ? null : new byte[buf.Length * 2];
+        if (record != null) Console.WriteLine($"[stream] recording cs16 to {outPath}");
 
         UhdError prio = UhdUsrp.TrySetThreadPriority();
         Console.WriteLine($"[stream] uhd_set_thread_priority(0.5, realtime) -> {prio}");
@@ -164,6 +170,11 @@ internal static class Program
 
             if (got > 0)
             {
+                if (record != null)
+                {
+                    Buffer.BlockCopy(buf, 0, recordBytes!, 0, got * 4);
+                    record.Write(recordBytes!, 0, got * 4);
+                }
                 bool firstBuffer = sinceFirst == null;
                 if (firstBuffer)
                 {
