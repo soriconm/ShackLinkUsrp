@@ -46,6 +46,7 @@ internal sealed class UhdBackend : RadioBackendBase
     private int _rxChannels = 1;
     private Thread? _recvThread;
     private volatile bool _stopRecv;
+    private volatile bool _deviceGone;
     private long _dcOffsetHz;
     private long _recvCalls, _recvSamples, _timeouts, _otherErrors, _lateFirstMs;
     private double _masterClock;
@@ -444,11 +445,29 @@ internal sealed class UhdBackend : RadioBackendBase
         _recvThread.Start();
     }
 
+    public override bool RadioGone => _deviceGone;
+
+    /// <summary>True when a UHD error says the USB device no longer exists: libusb's LIBUSB_TRANSFER_NO_DEVICE or
+    /// LIBUSB_ERROR_NO_DEVICE, which UHD passes on in its text.</summary>
+    internal static bool SaysDeviceGone(string text) => text.Contains("_NO_DEVICE", StringComparison.Ordinal);
+
+    /// <summary>The receive and the transmit thread each pass on the error that ended them: either may be the first to
+    /// find the device gone.</summary>
+    internal void NoteUhdError(UhdException ex)
+    {
+        if (SaysDeviceGone(ex.Message)) _deviceGone = true;
+    }
+
     private void StopStreaming()
     {
         _stopRecv = true;
         _recvThread?.Join(3000);
         _recvThread = null;
+        if (_deviceGone)
+        {
+            _streamer = null;       // freeing it talks to the radio (CloseRadio)
+            return;
+        }
         try { _streamer?.Dispose(); } catch (Exception ex) { Log("streamer close: " + ex.Message); }
         _streamer = null;
     }
@@ -509,6 +528,7 @@ internal sealed class UhdBackend : RadioBackendBase
         }
         catch (UhdException ex)
         {
+            NoteUhdError(ex);
             if (!_stopRecv) Fault("the radio stopped streaming: " + ex.Message);
         }
         catch (Exception ex)
@@ -517,6 +537,12 @@ internal sealed class UhdBackend : RadioBackendBase
         }
     }
 
+    /// <summary>
+    /// Free the streamer, then the radio. NOT when the device has gone: freeing a uhd_usrp sends it commands, and with
+    /// nobody to answer, UHD 4.10 aborted the process about 4.5 s later (ucrtbase 0xc0000409, 2026-12-14 and 2026-12-17: a
+    /// standby, and a USB hub that lost power). An abort in native code cannot be caught here, so the handles are left to
+    /// the end of the process, which follows at once.
+    /// </summary>
     protected override void CloseRadio()
     {
         StopStreaming();
@@ -525,6 +551,11 @@ internal sealed class UhdBackend : RadioBackendBase
         {
             u = _usrp;
             _usrp = null;
+        }
+        if (_deviceGone)
+        {
+            Log("the radio is gone from USB, so UHD is not taken down");
+            return;
         }
         u?.Dispose();
     }

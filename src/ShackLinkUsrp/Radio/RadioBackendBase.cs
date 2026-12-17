@@ -231,6 +231,10 @@ internal abstract class RadioBackendBase : IRadioBackend, IRxSidesBackend, ITxBa
         Faulted?.Invoke(text);
     }
 
+    /// <summary>True once the radio itself has gone - unplugged, or its hub lost power - and not merely stopped answering.
+    /// Its driver is then left alone, and the process ends without unloading it (<see cref="Host.ProcessEnd"/>).</summary>
+    public virtual bool RadioGone => false;
+
     protected abstract void OpenRadio();
     protected abstract void CloseRadio();
 

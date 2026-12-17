@@ -195,8 +195,15 @@ internal static class Program
         if (published) Rendezvous.Delete(key, Environment.ProcessId);
         server.Dispose();
         backend.Dispose();
-        log.Write("stopped");
-        return 0;
+        if (!backend.RadioGone)
+        {
+            log.Write("stopped");
+            return 0;
+        }
+        log.Write($"stopped: the radio is gone (exit code {ProcessEnd.RadioGone})");
+        log.Dispose();
+        ProcessEnd.Now(ProcessEnd.RadioGone);
+        return ProcessEnd.RadioGone;
     }
 
     /// <summary>Radios present, without opening any (W7): UHD's find, and whether a sidecar already

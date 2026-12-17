@@ -150,15 +150,18 @@ internal sealed class UhdTransmission : RadioTransmission
         catch (Exception ex)
         {
             completed = false;
+            if (ex is UhdException uhd) (Backend as UhdBackend)?.NoteUhdError(uhd);
             text = ex is UhdException ? "the radio failed under the transmission: " + ex.Message
                                       : $"the transmit thread failed: {ex.GetType().Name}: {ex.Message}";
             EndedByRadio(EndReasons.RadioFault, text);
-            if (started)
+            if (started && !Backend.RadioGone)
                 try { s.SendEndOfBurst(0.1); } catch { }
         }
         finally
         {
-            try { s.Dispose(); } catch { }
+            // With the radio gone its streamer is left alone, like everything of UHD's (UhdBackend.CloseRadio).
+            if (!Backend.RadioGone)
+                try { s.Dispose(); } catch { }
             Finish(acked, text, null);
             if (completed) EndedBySource(SweepCompletedText());
         }

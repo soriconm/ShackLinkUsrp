@@ -55,6 +55,10 @@ internal sealed class SimBackend : RadioBackendBase, ShackLinkUsrp.Server.ITxHan
     private long _behindMs;
     private long _blocks;
 
+    /// <summary>A fault on purpose stands for a radio that was unplugged, so the process ends as it does then.</summary>
+    public override bool RadioGone => _gone;
+    private volatile bool _gone;
+
     /// <summary>A test hook (<c>--sim-fault-after</c>): fault this many milliseconds after the radio
     /// starts streaming, the way a real one dies - the samples stop and the state says why in words,
     /// until the process ends. 0 = never. It is how a gate reaches the fault paths (the idle rule
@@ -448,6 +452,7 @@ internal sealed class SimBackend : RadioBackendBase, ShackLinkUsrp.Server.ITxHan
                 string why = $"the synthetic radio faulted on purpose {FaultAfterMs} ms after it started streaming (--sim-fault-after)";
                 // The transmitter lets go first, on this thread - nothing else will ever consume its samples.
                 Volatile.Read(ref _simTx)?.RadioStopped(why, produced);
+                _gone = true;
                 Fault(why);
                 return;
             }

@@ -1301,6 +1301,8 @@ internal static partial class Program
 
         var a = UsrpSession.Open(addr, opts);
         int pid = a.SidecarPid;
+        using var process = Process.GetProcessById(pid);
+        _ = process.SafeHandle;         // held from here on, so that its exit code can be read once it has gone
         Check(a.Spawned && a.WaitReady(5000) == RadioStates.Ready, $"the spawned synthetic radio is ready (pid {pid})");
         var ev = a.OpenEvents();
         string? faultText = null;
@@ -1327,6 +1329,13 @@ internal static partial class Program
         Check(!File.Exists(Rendezvous.PathFor("sim-" + name)), "...and removes its rendezvous file");
         Check(File.Exists(logPath) && File.ReadAllText(logPath).Contains("stopping: the radio is in a fault and no client is connected"),
               "its log says why it stopped");
+        process.WaitForExit(2000);
+        Check(process.HasExited && process.ExitCode == ProcessEnd.RadioGone && File.ReadAllText(logPath).Contains("stopped: the radio is gone"),
+              $"...and it ends as a sidecar whose radio is gone, with exit code {ProcessEnd.RadioGone} ({(process.HasExited ? process.ExitCode : -1)})");
+        Check(UhdBackend.SaysDeviceGone("uhd_rx_streamer_recv failed (Io): EnvironmentError: IOError: usb rx6 transfer status: LIBUSB_TRANSFER_NO_DEVICE") &&
+              UhdBackend.SaysDeviceGone("RuntimeError: USB: LIBUSB_ERROR_NO_DEVICE") &&
+              !UhdBackend.SaysDeviceGone("uhd_rx_streamer_recv failed (Io): EnvironmentError: IOError: usb rx6 transfer status: LIBUSB_TRANSFER_ERROR"),
+              "UHD's word for a device that is gone is told from its other errors (the first text is a B210's, 2026-12-17)");
 
         // The next open - an auto-restart's - spawns a fresh sidecar instead of joining the dead one.
         // That one is left healthy and lingering; its own fault then ends it with nobody connected.
